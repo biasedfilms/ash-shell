@@ -14,7 +14,7 @@
 static _Noreturn void out_of_memory(void)
 {
     static const char message[] = "ash: out of memory\n";
-    (void)write(STDERR_FILENO, message, sizeof(message) - 1);
+    (void)write_all(STDERR_FILENO, message, sizeof(message) - 1);
     exit(125);
 }
 
@@ -93,11 +93,11 @@ void strings_free(Strings *s)
     *s = (Strings){0};
 }
 
-bool fd_vprint(int fd, const char *fmt, va_list args)
+bool fd_vprint(int fd, const char *fmt, va_list *args)
 {
     char small[256];
     va_list copy;
-    va_copy(copy, args);
+    va_copy(copy, *args);
     int length = vsnprintf(small, sizeof(small), fmt, copy);
     va_end(copy);
     if (length < 0)
@@ -105,7 +105,7 @@ bool fd_vprint(int fd, const char *fmt, va_list args)
     if ((size_t)length < sizeof(small))
         return write_all(fd, small, (size_t)length);
     char *text = resize_array(NULL, (size_t)length + 1, 1);
-    bool ok = vsnprintf(text, (size_t)length + 1, fmt, args) == length &&
+    bool ok = vsnprintf(text, (size_t)length + 1, fmt, *args) == length &&
               write_all(fd, text, (size_t)length);
     free(text);
     return ok;
@@ -115,7 +115,7 @@ bool fd_print(int fd, const char *fmt, ...)
 {
     va_list args;
     va_start(args, fmt);
-    bool ok = fd_vprint(fd, fmt, args);
+    bool ok = fd_vprint(fd, fmt, &args);
     va_end(args);
     return ok;
 }
@@ -125,7 +125,7 @@ void errorf(const char *fmt, ...)
     va_list args;
     (void)write_all(STDERR_FILENO, "ash: ", 5);
     va_start(args, fmt);
-    (void)fd_vprint(STDERR_FILENO, fmt, args);
+    (void)fd_vprint(STDERR_FILENO, fmt, &args);
     va_end(args);
     (void)write_all(STDERR_FILENO, "\n", 1);
 }

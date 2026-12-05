@@ -68,5 +68,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang-format-18 clang-tidy-18
       - run: make lint CLANG_FORMAT=clang-format-18
-      - run: make analyze CLANG_TIDY='clang-tidy-18 --warnings-as-errors=clang-analyzer-*'
+      - run: make analyze CLANG_TIDY=clang-tidy-18
       - run: make fuzz-libfuzzer FUZZ_CC=clang FUZZ_RUNS=50000

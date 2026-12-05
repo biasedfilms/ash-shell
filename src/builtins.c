@@ -25,7 +25,7 @@ void outf(const char *fmt, ...)
 {
     va_list args;
     va_start(args, fmt);
-    if (!output_failed && !fd_vprint(STDOUT_FILENO, fmt, args))
+    if (!output_failed && !fd_vprint(STDOUT_FILENO, fmt, &args))
         output_failed = true;
     va_end(args);
 }

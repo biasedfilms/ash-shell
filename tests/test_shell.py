@@ -35,6 +35,13 @@ class ShellTest(unittest.TestCase):
         self.check("/usr/bin/printf '%s\\n' native", "native\n")
         self.check("printf '%s\\n' PATH", "PATH\n")
 
+    def test_long_formatted_output(self):
+        name = "x" * 300
+        result = self.check(f"help {name}", "", 1)
+        self.assertEqual(result.stderr, f"ash: help: unknown builtin: {name}\n")
+        self.check(f"alias long='echo {name}'; type long",
+                   f"long is aliased to 'echo {name}'\n")
+
     def test_quotes(self):
         self.check(r"""X='a b'; printf '<%s>\n' "$X" $X "" '\n' a\ b "\q" """,
                    "<a b>\n<a>\n<b>\n<>\n<\\n>\n<a b>\n<\\q>\n")

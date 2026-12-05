@@ -1,0 +1,3 @@
+# The Annex K checker flags bounded C functions even where libc has no _s variants.
+Checks: 'clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'
+WarningsAsErrors: 'clang-analyzer-*'

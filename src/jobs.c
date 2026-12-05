@@ -25,8 +25,12 @@ static void on_signal(int signo)
                                   (shell_signal() != SIGTERM && shell_signal() != SIGHUP)))
         set_shell_signal(signo);
     unsigned char byte = 0;
-    if (wake_fd >= 0)
-        (void)write((int)wake_fd, &byte, 1);
+    if (wake_fd >= 0) {
+        ssize_t n;
+        do {
+            n = write((int)wake_fd, &byte, 1);
+        } while (n < 0 && errno == EINTR);
+    }
     errno = saved;
 }
 
@@ -142,6 +146,18 @@ failed:
     return false;
 }
 
+/* A notice during signal cleanup must not depend on the pending signal flag. */
+static void terminal_notice(int fd, const char *text, size_t size)
+{
+    struct pollfd output = {.fd = fd, .events = POLLOUT};
+    if (poll(&output, 1, 0) <= 0 || !(output.revents & POLLOUT))
+        return;
+    ssize_t n;
+    do {
+        n = write(fd, text, size);
+    } while (n < 0 && errno == EINTR);
+}
+
 void restore_terminal(Shell *sh)
 {
     if (sh->tty < 0)
@@ -152,9 +168,7 @@ void restore_terminal(Shell *sh)
         while (tcsetattr(sh->tty, TCSANOW, &sh->modes) < 0 && errno == EINTR)
             continue;
     if (sh->bracketed_paste) {
-        struct pollfd output = {.fd = sh->tty, .events = POLLOUT};
-        if (poll(&output, 1, 0) > 0 && (output.revents & POLLOUT))
-            (void)write(sh->tty, "\033[?2004l", 8);
+        terminal_notice(sh->tty, "\033[?2004l", 8);
         sh->bracketed_paste = false;
     }
 }
@@ -450,7 +464,7 @@ int job_foreground(Shell *sh, Job *job, bool resume)
             on_signal(SIGINT);
         if (sh->interactive && WIFSIGNALED(status) &&
             (WTERMSIG(status) == SIGINT || WTERMSIG(status) == SIGQUIT))
-            (void)write(sh->tty, "\n", 1);
+            terminal_notice(sh->tty, "\n", 1);
         jobs_remove(sh, job);
     }
     return result;

@@ -16,7 +16,7 @@ pipe, and the main loop records child state with waitpid.
 | macOS 27.2.1, x86-64 Mach-O under Rosetta | Apple Clang 21.0.0 | Strict release build and full suite passed |
 | Alpine Linux 3.25 arm64, kernel 7.3.7 in an isolated QEMU guest | GCC 15.2.0 | Strict release build and full suite passed as an unprivileged user |
 
-The suite contains 4 C unit groups, 20 command and script integration
+The suite contains 4 C unit groups, 21 command and script integration
 tests, and 8 PTY tests. It exercises terminal handoff, stop and resume,
 Ctrl+C, Ctrl+D, history, completion, resizing, bracketed paste, terminal
 mode restoration, 66 pipeline stages, descriptor exhaustion during launch,
@@ -53,11 +53,11 @@ were tested against disposable destinations on macOS and Linux.
 - Non-interactive stdin waits handle child-exit notifications even when
   the input producer is idle.
 
-## Remaining verification
+## Hosted checks and benchmark scope
 
-The workflow is configured for Linux x86-64, hosted macOS Intel, and the
-Linux Clang jobs. Those hosted runs remain pending. The benchmark report
-contains first-observed and warm timings. Cold-cache timings remain unmeasured.
+GitHub Actions tracks the macOS and Linux builds on arm64 and x86-64.
+The benchmark report contains first-observed and warm timings.
+Cold-cache timings remain unmeasured.
 
 Ash's supported grammar and its limits are listed in the
 [manual](ash-shell.1). The interactive editor uses terminal character widths

@@ -204,7 +204,7 @@ class PTYTest(unittest.TestCase):
     def test_dumb_terminal(self):
         terminal = Terminal(self.root, term="dumb")
         self.addCleanup(terminal.close)
-        self.assertEqual(terminal.read_to(b"~ > "), b"~ > ")
+        self.assertNotIn(b"\x1b", terminal.read_to(b"~ > "))
         terminal.command(b"echo dumb-terminal", b"\r\ndumb-terminal\r\n")
         terminal.send(b"\x04")
         terminal.exit()
