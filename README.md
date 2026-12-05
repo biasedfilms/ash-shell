@@ -19,18 +19,22 @@ make
 ./ash-shell --no-rc
 ~~~
 
-Install under a user-owned prefix. Add its `bin` directory to your `PATH` if
-needed. The same prefix selects which files `uninstall` removes.
+Install under `~/.local` to keep Ash in your home directory.
 
 ~~~sh
 make install PREFIX="$HOME/.local"
 "$HOME/.local/bin/ash-shell"
-make uninstall PREFIX="$HOME/.local"
+man -M "$HOME/.local/share/man" ash-shell
 ~~~
 
-Use `man ash-shell` after installation, or open the [manual](docs/ash-shell.1)
-from the checkout. It documents builtins, statuses, redirections, editing,
-and job control.
+Add `~/.local/bin` to your `PATH` to run `ash-shell` by name. You can also
+read the [manual source](docs/ash-shell.1) from the checkout.
+
+To remove the executable and manual, use the same prefix you installed to.
+
+~~~sh
+make uninstall PREFIX="$HOME/.local"
+~~~
 
 ## Language and jobs
 
