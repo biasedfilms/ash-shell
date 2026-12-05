@@ -220,7 +220,7 @@ type echo; command -v printf; command echo ok""",
                 if sys.platform.startswith("linux"):
                     try:
                         state = Path(f"/proc/{child}/stat").read_text().rsplit(") ", 1)[1][0]
-                    except FileNotFoundError:
+                    except (FileNotFoundError, ProcessLookupError):
                         state = ""
                 else:
                     result = subprocess.run(["ps", "-p", str(child), "-o", "stat="],

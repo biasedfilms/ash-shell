@@ -95,14 +95,20 @@ void strings_free(Strings *s)
 
 bool fd_vprint(int fd, const char *fmt, va_list args)
 {
-    char *text = NULL;
-    size_t size = 0;
-    FILE *stream = open_memstream(&text, &size);
-    if (!stream)
+    char small[256];
+    va_list copy;
+    va_copy(copy, args);
+    /* Clang 18 loses initialization state across this va_copy on glibc. */
+    // NOLINTNEXTLINE(clang-analyzer-valist.Uninitialized)
+    int length = vsnprintf(small, sizeof(small), fmt, copy);
+    va_end(copy);
+    if (length < 0)
         return false;
-    int formatted = vfprintf(stream, fmt, args);
-    int closed = fclose(stream);
-    bool ok = formatted >= 0 && closed == 0 && write_all(fd, text, size);
+    if ((size_t)length < sizeof(small))
+        return write_all(fd, small, (size_t)length);
+    char *text = resize_array(NULL, (size_t)length + 1, 1);
+    bool ok = vsnprintf(text, (size_t)length + 1, fmt, args) == length &&
+              write_all(fd, text, (size_t)length);
     free(text);
     return ok;
 }
