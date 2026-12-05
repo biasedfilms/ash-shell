@@ -93,20 +93,16 @@ void strings_free(Strings *s)
     *s = (Strings){0};
 }
 
-bool fd_vprint(int fd, const char *fmt, va_list *args)
+bool fd_vprint(int fd, const char *fmt, va_list args)
 {
-    char small[256];
-    va_list copy;
-    va_copy(copy, *args);
-    int length = vsnprintf(small, sizeof(small), fmt, copy);
-    va_end(copy);
-    if (length < 0)
+    char *text = NULL;
+    size_t size = 0;
+    FILE *stream = open_memstream(&text, &size);
+    if (!stream)
         return false;
-    if ((size_t)length < sizeof(small))
-        return write_all(fd, small, (size_t)length);
-    char *text = resize_array(NULL, (size_t)length + 1, 1);
-    bool ok = vsnprintf(text, (size_t)length + 1, fmt, *args) == length &&
-              write_all(fd, text, (size_t)length);
+    int formatted = vfprintf(stream, fmt, args);
+    int closed = fclose(stream);
+    bool ok = formatted >= 0 && closed == 0 && write_all(fd, text, size);
     free(text);
     return ok;
 }
@@ -115,7 +111,7 @@ bool fd_print(int fd, const char *fmt, ...)
 {
     va_list args;
     va_start(args, fmt);
-    bool ok = fd_vprint(fd, fmt, &args);
+    bool ok = fd_vprint(fd, fmt, args);
     va_end(args);
     return ok;
 }
@@ -125,7 +121,7 @@ void errorf(const char *fmt, ...)
     va_list args;
     (void)write_all(STDERR_FILENO, "ash: ", 5);
     va_start(args, fmt);
-    (void)fd_vprint(STDERR_FILENO, fmt, &args);
+    (void)fd_vprint(STDERR_FILENO, fmt, args);
     va_end(args);
     (void)write_all(STDERR_FILENO, "\n", 1);
 }

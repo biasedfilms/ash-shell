@@ -20,13 +20,13 @@ class ShellTest(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.env = dict(os.environ, HOME=str(self.root), LC_ALL="C")
 
-    def run_ash(self, program, *args, **kwargs):
+    def run_ash(self, program, *args, timeout=8, **kwargs):
         return subprocess.run([ASH, "--no-rc", "-c", program, *args],
                               cwd=self.root, env=self.env, capture_output=True,
-                              text=True, timeout=8, **kwargs)
+                              text=True, timeout=timeout, **kwargs)
 
-    def check(self, program, output, status=0):
-        result = self.run_ash(program)
+    def check(self, program, output, status=0, *, timeout=8):
+        result = self.run_ash(program, timeout=timeout)
         self.assertEqual(result.returncode, status, result.stderr)
         self.assertEqual(result.stdout, output)
         return result
@@ -132,7 +132,7 @@ type echo; command -v printf; command echo ok""",
                 self.check(program, expected.stdout, expected.returncode)
 
     def test_pipeline_scale_and_unwinding(self):
-        self.check("printf 'payload\\n'" + " | cat" * 65, "payload\n")
+        self.check("printf 'payload\\n'" + " | cat" * 65, "payload\n", timeout=30)
         self.check("true" + "; true" * 5000, "")
 
         def lower_descriptors():

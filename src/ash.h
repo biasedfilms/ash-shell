@@ -40,7 +40,7 @@ void errorf(const char *fmt, ...)
 #endif
     ;
 void syserror(const char *name);
-bool fd_vprint(int fd, const char *fmt, va_list *args)
+bool fd_vprint(int fd, const char *fmt, va_list args)
 #if defined(__GNUC__)
     __attribute__((format(printf, 2, 0)))
 #endif

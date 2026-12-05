@@ -5,6 +5,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import shlex
 import signal
 import struct
 import sys
@@ -148,8 +149,13 @@ class PTYTest(unittest.TestCase):
 
     def test_process_groups_and_signals(self):
         terminal = self.terminal()
-        terminal.send(b"sh -c 'echo foreground-ready; sleep 30' | cat\r")
+        worker = "import time; print('foreground-ready', flush=True); time.sleep(30)"
+        pipeline = f"{shlex.quote(sys.executable)} -c {shlex.quote(worker)} | cat"
+        terminal.send(pipeline.encode() + b"\r")
         terminal.read_to(b"\r\nforeground-ready\r\n")
+        foreground = os.tcgetpgrp(terminal.fd)
+        self.assertGreater(foreground, 0)
+        self.assertNotEqual(foreground, terminal.pid)
         terminal.send(b"\x1a")
         terminal.read_to(b"Stopped")
         terminal.read_to(b"~ > ")
@@ -157,8 +163,9 @@ class PTYTest(unittest.TestCase):
         terminal.command(b"bg %1", b" &\r\n")
         terminal.send(b"fg %1\r")
         deadline = time.monotonic() + 3
-        while os.tcgetpgrp(terminal.fd) == terminal.pid and time.monotonic() < deadline:
+        while os.tcgetpgrp(terminal.fd) != foreground and time.monotonic() < deadline:
             time.sleep(0.01)
+        self.assertEqual(os.tcgetpgrp(terminal.fd), foreground)
         terminal.send(b"\x03")
         terminal.read_to(b"~ > ")
         terminal.command(b"echo $?", b"\r\n130\r\n")
