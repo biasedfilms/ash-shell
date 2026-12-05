@@ -1,0 +1,12 @@
+# Save this as ~/.config/ash-shell/ashrc.
+ASH_PROMPT='%d%g > '
+ASH_PROMPT2='> '
+ASH_GIT=1
+ASH_HISTORY_SIZE=1000
+ASH_HISTORY_DEDUP=1
+ASH_HISTORY_IGNORE_SPACE=1
+# ASH_HISTORY=off
+# ASH_HISTORY_EXCLUDE='secret-tool '
+# ASH_COLOR=off
+alias ll='ls -lh'
+alias la='ls -a'

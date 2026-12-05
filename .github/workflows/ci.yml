@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            cc: clang
+          - os: macos-15-intel
+            cc: clang
+          - os: ubuntu-24.04
+            cc: clang
+          - os: ubuntu-24.04
+            cc: gcc
+          - os: ubuntu-24.04-arm
+            cc: clang
+          - os: ubuntu-24.04-arm
+            cc: gcc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Strict release and tests
+        run: |
+          make -j2 BUILD=build/release BIN=build/release/ash-shell CFLAGS='-O2 -DNDEBUG -Werror' CC="$CC" test
+          ./build/release/ash-shell --version
+      - name: Stage installation
+        run: |
+          stage=$(mktemp -d)
+          make BUILD=build/release BIN=build/release/ash-shell CC="$CC" install DESTDIR="$stage" PREFIX=/opt/ash
+          "$stage/opt/ash/bin/ash-shell" --version
+          test -f "$stage/opt/ash/share/man/man1/ash-shell.1"
+          make uninstall DESTDIR="$stage" PREFIX=/opt/ash
+          test ! -e "$stage/opt/ash/bin/ash-shell"
+          test ! -e "$stage/opt/ash/share/man/man1/ash-shell.1"
+      - name: Sanitizers
+        if: matrix.cc == 'clang'
+        shell: bash
+        run: |
+          export ASAN_OPTIONS=halt_on_error=1
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
+          fi
+          UBSAN_OPTIONS=halt_on_error=1 make -j2 CC=clang sanitize
+
+  analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install analysis tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18 clang-tidy-18
+      - run: make lint CLANG_FORMAT=clang-format-18
+      - run: make analyze CLANG_TIDY='clang-tidy-18 --warnings-as-errors=clang-analyzer-*'
+      - run: make fuzz-libfuzzer FUZZ_CC=clang FUZZ_RUNS=50000

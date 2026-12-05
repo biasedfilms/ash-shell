@@ -1,0 +1,285 @@
+.Dd December 5, 2026
+.Dt ASH-SHELL 1
+.Os
+.Sh NAME
+.Nm ash-shell
+.Nd interactive UNIX shell and command interpreter
+.Sh SYNOPSIS
+.Nm
+.Op Fl -no-rc
+.Op Fl i
+.Nm
+.Op Fl -no-rc
+.Fl c Ar command
+.Op Ar name Op Ar argument ...
+.Nm
+.Op Fl -no-rc
+.Op Fl -
+.Ar script
+.Op Ar argument ...
+.Nm
+.Fl -help | Fl -version
+.Sh DESCRIPTION
+.Nm
+interprets its own shell language and executes native programs through
+.Xr execve 2 .
+With no script or command it reads standard input.
+When standard input is a terminal, it starts an interactive session.
+.Fl i
+requests interactive mode and requires a controlling terminal.
+.Fl -no-rc
+skips the interactive startup file.
+The first word after a
+.Fl c
+command sets
+.Va $0 .
+In script mode,
+.Va $0
+is the script name.
+A script argument of
+.Ql -
+reads standard input.
+.Sh LANGUAGE
+The shell recognizes single and double quotes, backslash escapes, comments
+beginning with an unquoted
+.Ql #
+at a word boundary, and backslash-newline continuation.
+Newlines inside quotes are literal.
+A backslash in double quotes quotes a dollar sign, double quote, backslash,
+or backtick.
+.Pp
+Expansion supports
+.Va $NAME ,
+.Va ${NAME} ,
+.Va $? ,
+.Va $$ ,
+.Va $! ,
+.Va $# ,
+and numeric positional parameters.
+Use braces for a position greater than 9.
+An unset variable expands to an empty string.
+Unquoted parameter results split at spaces, tabs, and newlines and may
+expand pathname patterns.
+Quoted results preserve whitespace and literal wildcard characters.
+An unmatched pattern is passed literally.
+Leading
+.Ql ~
+and
+.Ql ~user
+expand to home directories.
+.Pp
+An assignment without a command updates the current shell.
+An assignment prefix supplies an environment value for a command.
+Assignment values are evaluated left to right, without field splitting
+or pathname expansion.
+Prefixes on
+.Ic export ,
+.Ic unset ,
+.Ic source ,
+and
+.Ic exit
+affect the current shell when those commands run in the foreground outside
+a pipeline.
+.Pp
+A pipeline binds more tightly than
+.Ql &&
+and
+.Ql || ,
+which have equal precedence and evaluate left to right.
+A semicolon or newline separates command chains.
+An
+.Ql &
+runs the preceding chain asynchronously.
+Pipeline status is the last stage's status.
+.Pp
+Input and output support
+.Ql < ,
+.Ql > ,
+.Ql >> ,
+.Ql <> ,
+and
+.Ql >| .
+The last form has the same behavior as
+.Ql > .
+Descriptor duplication uses
+.Ql n<&m
+or
+.Ql n>&m .
+Use
+.Ql -
+for
+.Ar m
+to close the descriptor.
+The supported descriptor range is 0 through 9.
+Redirections apply in source order after pipeline descriptors are connected.
+An open or duplication failure prevents that command from running.
+.Pp
+A syntax error discards the current interactive input.
+In a script it ends that script.
+.Fl c
+parses the entire supplied string before execution.
+Each input unit is limited to 1 MiB and cannot contain NUL bytes.
+.Pp
+Compound commands, shell functions, subshell syntax, command and arithmetic
+substitution, here-documents, parameter operators,
+.Va $@ ,
+.Va $* ,
+and custom
+.Va IFS
+splitting are outside the supported grammar.
+Executable text files without a usable interpreter are executed only when
+explicitly passed as scripts.
+.Sh BUILTINS
+.Bl -tag -width Ds
+.It Ic cd Oo Fl P | Fl - Oc Op Ar directory
+Change to a physical directory, defaulting to
+.Ev HOME .
+.Ql -
+uses
+.Ev OLDPWD
+and prints the new directory.
+.It Ic pwd Op Fl P
+Print the physical working directory.
+.It Ic exit Op Ar status
+Exit using the last status or a decimal integer reduced modulo 256.
+.It Ic echo Oo Fl n Oc Op Ar argument ...
+Print arguments separated by spaces.
+.Fl n
+omits the newline.
+Backslashes in the arguments are literal.
+.It Ic export Op Fl p | Ar name Ns Op =value ...
+Mark variables for inheritance or list export statements.
+.It Ic unset Ar name ...
+Remove variables from both the shell and its environment.
+.It Ic env Oo Fl - Oc Oo Ar name=value ... Oc Op Ar program Op Ar argument ...
+Print the environment, or execute a native program with additional
+environment values.
+.It Ic history Op Fl c
+Show session history.
+.Fl c
+clears the current session and shared file.
+.It Ic alias Op Ar name Ns Op =words ...
+List, inspect, or define aliases.
+An alias replaces the first unquoted
+command word with one or more words.
+Alias values cannot contain shell
+operators.
+Repeated names stop alias expansion.
+.It Ic unalias Fl a | Ar name ...
+Remove all aliases or the named aliases.
+.It Ic jobs
+List known jobs.
+.It Ic fg Op Ar %job
+Resume the selected job in the foreground.
+The default is the newest
+active job.
+.It Ic bg Op Ar %job
+Resume the selected job in the background.
+.It Ic wait Op Ar %job|pid ...
+Wait for the given jobs or their process IDs and return the last selected
+status.
+With no operands, wait for active asynchronous jobs and return zero.
+A stopped job returns its stop status until resumed.
+.It Ic type Ar name ...
+Describe aliases, builtins, and executable paths.
+.It Ic command Oo Fl v | Fl V Oc Ar name Op Ar argument ...
+Execute without alias expansion.
+With
+.Fl v
+or
+.Fl V ,
+report the resolution of one or more names.
+.It Ic help Op Ar builtin
+List builtins or show usage for one.
+.It Ic source Ar file
+Read commands from an explicit pathname in the current shell.
+The caller's positional parameters remain in scope.\nThe sourced file starts with status zero.
+.It Ic true
+Return 0.
+.It Ic false
+Return 1.
+.El
+.Pp
+Builtins in pipelines and background jobs run in a child process.
+Shell state changes there are local to that child.
+Job inspection can read
+the inherited job list, while job control and waiting require the shell
+that owns the job.
+.Sh INTERACTIVE USE
+Arrow keys move the cursor or navigate history.
+Ctrl+A and Ctrl+E move to the start and end.
+Ctrl+U and Ctrl+K delete to those boundaries.
+Ctrl+W erases the previous word.
+Ctrl+L clears the display.
+Ctrl+R searches backward in history, and Esc cancels that search.
+Tab completes command names and paths.
+Ctrl+D deletes at the cursor or exits on an empty line.
+The editor uses character display widths supplied by the active locale.
+Terminal applications may render complex Unicode sequences with different
+widths.
+.Pp
+Foreground jobs take control of the terminal and receive its interrupt and
+suspend signals.
+Ash restores terminal settings after a foreground job
+exits or stops.
+On interactive exit it sends SIGHUP to remaining jobs.
+Statuses of recently completed asynchronous jobs are retained for a bounded period,
+or until consumed by
+.Ic wait .
+Non-interactive background jobs receive standard input from
+.Pa /dev/null
+unless a redirection supplies it.
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa $XDG_CONFIG_HOME/ash-shell/ashrc
+Interactive startup file.
+Defaults to
+.Pa ~/.config/ash-shell/ashrc .
+.It Pa $XDG_STATE_HOME/ash-shell/history
+Persistent history.
+Defaults to
+.Pa ~/.local/state/ash-shell/history .
+.El
+.Pp
+Only absolute XDG directory overrides are used.
+History is private to the
+current user.
+Sessions append under a shared lock and load history on
+startup.
+Set
+.Ev ASH_HISTORY
+to
+.Ql off
+to disable persistent history at startup.
+The session keeps at most 16 MiB of command text.
+Set
+.Ev ASH_HISTORY_SIZE
+to 0 to disable all history.
+.Sh EXIT STATUS
+.Bl -tag -width 128+n
+.It 0
+Command succeeded.
+.It 1
+Command failed, or expansion or redirection failed.
+.It 2
+Shell syntax or builtin usage error.
+.It 125
+Shell could not set up execution or recover required state.
+.It 126
+A program was found but could not be executed.
+.It 127
+Program not found or an unknown job passed to
+.Ic wait .
+.It 128+n
+A foreground process terminated or stopped on signal
+.Ar n .
+.El
+.Pp
+Other statuses are supplied by the invoked command.
+.Sh SEE ALSO
+.Xr execve 2 ,
+.Xr fork 2 ,
+.Xr setpgid 2 ,
+.Xr termios 4
+.Sh AUTHORS
+.An Mikael Kalesaran
